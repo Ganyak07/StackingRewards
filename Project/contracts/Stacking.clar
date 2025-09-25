@@ -1,4 +1,4 @@
-;; Stacking Rewards Distribution Smart Contract
+;; Stacking Rewards Distribution Smart Contract(Version 2)
 ;; This contract manages automated distribution of Stacking rewards to delegators
 
 ;; Constants
@@ -279,3 +279,44 @@
 
 ;; Read-only functions
 
+;; Get pool information
+(define-read-only (get-pool-info (pool-id uint))
+  (map-get? pools { pool-id: pool-id })
+)
+
+;; Get delegator information
+(define-read-only (get-delegator-info (pool-id uint) (delegator principal))
+  (map-get? delegators { pool-id: pool-id, delegator: delegator })
+)
+
+;; Get total number of pools
+(define-read-only (get-total-pools)
+  (var-get total-pools)
+)
+
+;; Calculate pending rewards for a delegator
+(define-read-only (get-pending-rewards (pool-id uint) (delegator principal))
+  (match (map-get? pools { pool-id: pool-id })
+    pool
+    (match (map-get? delegators { pool-id: pool-id, delegator: delegator })
+      delegation
+      (let
+        (
+          (delegator-share (calculate-share 
+                           (get amount-delegated delegation)
+                           (get total-delegated pool)
+                           (get total-rewards pool)))
+          (commission (calculate-commission delegator-share (get commission-rate pool)))
+        )
+        (some (- delegator-share commission))
+      )
+      none
+    )
+    none
+  )
+)
+
+;; Get pool operator's pools
+(define-read-only (get-operator-pools (operator principal))
+  (get pools (map-get? pool-operators { operator: operator }))
+)
